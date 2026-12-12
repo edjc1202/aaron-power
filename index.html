@@ -43,6 +43,7 @@ td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:t
 .pill{display:inline-block;border-radius:999px;padding:3px 12px;font-size:15px;font-weight:700;border:1px solid var(--line);white-space:nowrap}
 .pill.ok{color:var(--ok)}.pill.mid{color:var(--orange)}
 .foot{font-size:14px;color:var(--muted);margin:0}
+.lvl{border:1px solid var(--line);border-radius:14px;padding:14px}.lvl.now{border-color:var(--orange);background:#fff6ef}.lvl.pass{border-color:var(--ok);background:#f1faf3}.lvl.lock{opacity:.55}
 .msg{padding:60px 20px;text-align:center;font-size:20px;color:var(--muted)}
 </style>
 </head>
@@ -55,6 +56,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':
 const md = (d) => d ? Number(d.slice(5,7)) + '/' + Number(d.slice(8,10)) : '—';
 const v = (x) => (x === null || x === undefined || x === '') ? '—' : esc(x);
 const EN = {'어깨 돌리기':'Shoulder Rolls','단거리 빠르게 달리기':'Sprint','철봉 오래 매달리기':'Bar Hang','스쿼트 카프 레이즈':'Squat Calf Raise','공 던지기 (목표물 맞히기)':'Target Throw','축구':'Soccer','줄넘기':'Jump Rope','자전거 타기':'Bike Riding','준비 운동':'Warm-up','근력':'Strength','유연성':'Flexibility','균형·협응':'Balance & Coordination','구기 종목':'Ball Sports','마무리 운동':'Cool-down'};
+const THROW_COLORS = ['#e8590c','#2f6fd6','#12a38a','#9c36b5'];
 const LEVEL = {'잘함':['잘해요 ⭐','Good','ok'],'연습 중':['연습 중 💪','Practicing','mid'],'잘 못함':['연습 시작 🌱','Starting','']};
 
 function b64u(s){ s = s.replace(/-/g,'+').replace(/_/g,'/'); while (s.length % 4) s += '='; const bin = atob(s); const u = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
@@ -81,23 +83,41 @@ function summarize(D){
   const fit = (D.fitness||[]).slice().sort((a,b)=>a.date<b.date?-1:1);
   const ser = (f) => fit.filter(r=>typeof r[f]==='number').map(r=>({d:r.date,v:r[f]}));
   const last = (a) => a.length ? a[a.length-1] : null;
-  const hang = ser('hang'), cl = ser('cushL'), cr = ser('cushR'), th = ser('throwHit'), cf = ser('calf');
+  const hang = ser('hang'), cl = ser('cushL'), cr = ser('cushR');
   const best = hang.reduce((b,p)=>(!b||p.v>b.v)?p:b,null);
   let breaks=0, peak=null; hang.forEach((p,i)=>{ if(i>0&&p.v>peak) breaks++; if(peak===null||p.v>peak) peak=p.v; });
   const body = (D.body||[]).slice().sort((a,b)=>a.date<b.date?-1:1); const bl = last(body) || {};
   const swim = (D.swim||[]).filter(r=>r.kind==='regular').sort((a,b)=>a.date<b.date?-1:1); const sl = last(swim);
   const hours = (D.sleep||[]).map(r=>r.hours).filter(x=>typeof x==='number');
   const sum = (k) => { const g=(D.outings||[]).filter(r=>r.kind===k); return g.length ? g.reduce((s,r)=>s+(typeof r.count==='number'?r.count:1),0) : null; };
-  const tl = last(th), cu = last(cl)||last(cr);
+  const cu = last(cl)||last(cr);
+  // 공 던지기: 거리별 레벨 (기준: rate% 이상을 times번 달성하면 다음 거리 열림)
+  const TP = D.throwPass || {rate:70, times:2, distances:[2,3,4]};
+  const throws = (D.throws||[]).map((t,i)=>({...t, i, rate: Math.round(t.hit/(t.of||10)*100)})).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.i-b.i);
+  let open = true;
+  const levels = TP.distances.map(dist => {
+    const g = throws.filter(t=>t.dist===dist);
+    const passes = g.filter(t=>t.rate>=TP.rate).length;
+    const lv = {dist, open, best: g.length?Math.max(...g.map(t=>t.rate)):null, latest: g.length?g[g.length-1]:null, passes, passed: passes>=TP.times, tries: g.length};
+    open = open && lv.passed; return lv;
+  });
+  const cur = levels.find(l=>l.open && !l.passed) || levels[levels.length-1];
+  const throwSeries = TP.distances.map(dist => throws.filter(t=>t.dist===dist).map((t,n)=>({d: t.date+'#'+String(t.i).padStart(3,'0'), v: t.rate})));
+  // 카프 레이즈: 누적 + 이번 주 실시 횟수
+  const calf = (D.calfLog||[]).slice().sort((a,b)=>a.date<b.date?-1:1);
+  const now = new Date(); const dow = (now.getDay()+6)%7; const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate()-dow);
+  const monStr = mon.getFullYear()+'-'+String(mon.getMonth()+1).padStart(2,'0')+'-'+String(mon.getDate()).padStart(2,'0');
   return {
     hang, cl, cr,
     hangBest: best?best.v:null, hangFirst: hang.length?hang[0].v:null, hangGain: best?best.v-hang[0].v:null, hangBreaks: hang.length?breaks:null, hangNext: best?best.v+1:null,
     hangLatest: last(hang)?last(hang).v:null, hangLatestDate: last(hang)?last(hang).d:null,
     hangTotal: hang.reduce((s,p)=>s+p.v,0), hangCount: hang.length,
     cushL: last(cl)?last(cl).v:null, cushR: last(cr)?last(cr).v:null, cushDate: cu?cu.d:null,
-    throwHit: tl?tl.v:null, throwRate: tl?Math.round(tl.v/(D.throwsPerTest||10)*100):null, throwDate: tl?tl.d:null,
-    calf: last(cf)?last(cf).v:null, calfDate: last(cf)?last(cf).d:null, calfSets: D.calfSets||null,
-    days: new Set(fit.map(r=>r.date)).size, body: bl,
+    TP, levels, cur, throwSeries,
+    calfReps: calf.reduce((s,c)=>s+(c.reps||0)*(c.sets||0),0), calfSetsTotal: calf.reduce((s,c)=>s+(c.sets||0),0), calfDays: calf.length,
+    calfWeek: new Set(calf.filter(c=>c.date>=monStr).map(c=>c.date)).size, calfGoal: D.calfWeeklyGoal||'3-4',
+    calfNow: last(calf), calfLast: last(calf)?last(calf).date:null,
+    days: new Set([...fit, ...(D.throws||[]), ...(D.calfLog||[])].map(r=>r.date)).size, body: bl,
     swimCount: swim.length, swimLast: sl?sl.date:null, swimMin: sl?sl.minutes:null,
     sleepAvg: hours.length?Math.round(hours.reduce((s,x)=>s+x,0)/hours.length*10)/10:null, sleepN: hours.length,
     watch: sum('watch'), play: sum('play')
@@ -153,9 +173,20 @@ function render(D){
   <div class="legend"><span><i class="sw" style="background:var(--blue)"></i>왼발 Left</span><span><i class="sw" style="background:var(--teal)"></i>오른발 Right</span></div>
   <div class="chart" id="c-cush"></div>
 </section>
+<section class="card">
+  <div class="spec-head"><h2 class="h">🎯 공 던지기 거리 레벨<span class="en">Target Throw Levels</span></h2><span class="s">${S.TP.rate}% 이상 ${S.TP.times}번이면 다음 거리! · ${S.TP.rate}%+ ${S.TP.times} times unlocks the next distance</span></div>
+  <div class="spec">
+    ${S.levels.map(l => !l.open
+      ? `<div class="lvl lock"><div class="k">🔒 ${l.dist}m<span class="en">Locked</span></div><div class="v">—</div></div>`
+      : `<div class="lvl ${l.passed?'pass':'now'}"><div class="k">${l.passed?'✅':'🎯'} ${l.dist}m<span class="en">${l.passed?'Cleared':'In progress'}</span></div><div class="v">${v(l.best)}<small>% 최고 best</small></div><div class="s">최근 Latest ${l.latest?`${v(l.latest.hit)}/${v(l.latest.of)} (${md(l.latest.date)})`:'—'}<br>${S.TP.rate}% 달성 ${v(l.passes)} / ${S.TP.times}</div></div>`).join('')}
+  </div>
+  <p class="note" style="margin-top:12px">${S.cur && !S.cur.passed ? `다음 도전 Next goal: ${S.cur.dist}m에서 ${S.TP.rate}% ${Math.max(0,S.TP.times-S.cur.passes)}번 더!` : '모든 거리 통과! All distances cleared!'}</p>
+  <div class="chart" id="c-throw"></div>
+  <div class="legend">${S.TP.distances.map((d,i)=>`<span><i class="sw" style="background:${THROW_COLORS[i%THROW_COLORS.length]}"></i>${d}m</span>`).join('')}</div>
+</section>
 <div class="grid">
-  <div class="card"><div class="k">🎯 공 던지기 (2m) 성공률<span class="en">Target Throw Accuracy (2m)</span></div><div class="v">${v(S.throwRate)}<small>%</small></div><div class="s">10개 중 ${v(S.throwHit)}개 성공 · ${md(S.throwDate)} 측정</div></div>
-  <div class="card"><div class="k">🦵 카프 레이즈<span class="en">Calf Raise</span></div><div class="v">${v(S.calf)}<small>회 x ${v(S.calfSets)}set</small></div><div class="s">${md(S.calfDate)} 측정 Measured</div></div>
+  <div class="card"><div class="k">🦵 카프 레이즈 누적<span class="en">Calf Raise Total</span></div><div class="v">${v(S.calfReps)}<small>회 reps</small>${v(S.calfSetsTotal)}<small>세트 sets</small></div><div class="s">${v(S.calfDays)}일 실시 · ${v(S.calfDays)} days · 현재 Now ${S.calfNow?`${S.calfNow.reps}회 x ${S.calfNow.sets}set`:'—'}</div></div>
+  <div class="card"><div class="k">📅 이번 주 카프 레이즈<span class="en">Calf Raise This Week</span></div><div class="v">${v(S.calfWeek)}<small>회 / 목표 ${esc(S.calfGoal)}회</small></div><div class="s">Goal ${esc(S.calfGoal)} days a week · 마지막 Last ${md(S.calfLast)}</div></div>
 </div>
 <section class="card">
   <h2 class="h">배우고 있는 운동<span class="en">Sports I'm Learning</span></h2>
@@ -171,18 +202,21 @@ function render(D){
   const draw = () => {
     lineChart(document.getElementById('c-hang'), [{name:'철봉 Bar Hang', color:'var(--orange)', pts:S.hang}], true);
     lineChart(document.getElementById('c-cush'), [{name:'왼발 Left', color:'var(--blue)', pts:S.cl},{name:'오른발 Right', color:'var(--teal)', pts:S.cr}], false);
+    lineChart(document.getElementById('c-throw'), S.TP.distances.map((d,i)=>({name:d+'m', color:THROW_COLORS[i%THROW_COLORS.length], pts:S.throwSeries[i]})).filter(x=>x.pts.length), false, '%', S.TP.rate);
   };
   draw();
   let t; window.onresize = () => { clearTimeout(t); t = setTimeout(draw, 150); };
 }
 
-function lineChart(el, series, best){
+function lineChart(el, series, best, unit, refLine){
+  unit = unit || '초';
   const NS = 'http://www.w3.org/2000/svg';
   const xs = [...new Set(series.flatMap(s=>s.pts.map(p=>p.d)))].sort();
   if (!xs.length) { el.textContent = '아직 기록이 없어요. No records yet.'; return; }
   const W = Math.max(280, el.clientWidth || 600), H = 280, m = {t:40, r:24, b:34, l:44};
   const all = series.flatMap(s=>s.pts.map(p=>p.v));
-  const lo = Math.max(0, Math.floor((Math.min(...all)-5)/5)*5), hi = Math.ceil((Math.max(...all)+5)/5)*5;
+  const ext = refLine ? all.concat([refLine]) : all;
+  const lo = Math.max(0, Math.floor((Math.min(...ext)-5)/5)*5), hi = Math.ceil((Math.max(...ext)+5)/5)*5;
   const step = (hi-lo) > 40 ? 10 : 5;
   const X = (d) => { const i = xs.indexOf(d); const n = xs.length; return n===1 ? (m.l+W-m.r)/2 : m.l + 20 + (W-m.l-m.r-40)*i/(n-1); };
   const Y = (val) => m.t + (H-m.t-m.b) * (1 - (val-lo)/(hi-lo||1));
@@ -191,6 +225,7 @@ function lineChart(el, series, best){
   for (let t = lo; t <= hi; t += step) { add('line',{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t),stroke:'#ece6de'}); add('text',{x:m.l-8,y:Y(t)+5,'text-anchor':'end','font-size':14,fill:'#7a7068'},t); }
   const every = Math.max(1, Math.ceil(xs.length*52/(W-m.l-m.r)));
   xs.forEach((d,i)=>{ if (i%every===0) add('text',{x:X(d),y:H-8,'text-anchor':'middle','font-size':14,fill:'#7a7068'},md(d)); });
+  if (refLine) add('line',{x1:m.l,x2:W-m.r,y1:Y(refLine),y2:Y(refLine),stroke:'#2f9e44','stroke-width':2,'stroke-dasharray':'6 5'});
   let bp = null;
   if (best) { bp = series[0].pts.reduce((b,p)=>(!b||p.v>b.v)?p:b,null); if (bp) add('line',{x1:m.l,x2:W-m.r,y1:Y(bp.v),y2:Y(bp.v),stroke:'#f2a900','stroke-width':2,'stroke-dasharray':'6 5'}); }
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
@@ -202,7 +237,7 @@ function lineChart(el, series, best){
       else add('circle',{cx:X(p.d),cy:Y(p.v),r:5.5,fill:s.color});
       add('text',{x:X(p.d),y:Y(p.v)-(isBest?28:12),'text-anchor':'middle','font-size':15,'font-weight':700,fill:'#2a2622'},p.v);
       const hit = add('circle',{cx:X(p.d),cy:Y(p.v),r:20,fill:'transparent'});
-      const show = () => { tip.textContent = md(p.d)+' · '+(series.length>1?s.name+' ':'')+p.v+'초'; tip.hidden=false; tip.style.left=Math.min(Math.max(0,X(p.d)-50),W-160)+'px'; tip.style.top=Math.max(0,Y(p.v)-54)+'px'; };
+      const show = () => { tip.textContent = md(p.d)+' · '+(series.length>1||unit==='%'?s.name+' ':'')+p.v+unit; tip.hidden=false; tip.style.left=Math.min(Math.max(0,X(p.d)-50),W-160)+'px'; tip.style.top=Math.max(0,Y(p.v)-54)+'px'; };
       hit.addEventListener('pointerenter', show); hit.addEventListener('click', show); hit.addEventListener('pointerleave', ()=>{ tip.hidden=true; });
     });
   });
