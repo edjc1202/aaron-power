@@ -81,7 +81,7 @@ async function load(){
 
 function summarize(D){
   const fit = (D.fitness||[]).slice().sort((a,b)=>a.date<b.date?-1:1);
-  const ser = (f) => fit.filter(r=>typeof r[f]==='number').map(r=>({d:r.date,v:r[f]}));
+  const ser = (f) => fit.filter(r=>typeof r[f]==='number').map((r,n)=>({d:r.date+'#'+String(n).padStart(3,'0'),v:r[f]}));
   const last = (a) => a.length ? a[a.length-1] : null;
   const hang = ser('hang'), cl = ser('cushL'), cr = ser('cushR');
   const best = hang.reduce((b,p)=>(!b||p.v>b.v)?p:b,null);
