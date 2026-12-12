@@ -97,7 +97,7 @@ function summarize(D){
     cushL: last(cl)?last(cl).v:null, cushR: last(cr)?last(cr).v:null, cushDate: cu?cu.d:null,
     throwHit: tl?tl.v:null, throwRate: tl?Math.round(tl.v/(D.throwsPerTest||10)*100):null, throwDate: tl?tl.d:null,
     calf: last(cf)?last(cf).v:null, calfDate: last(cf)?last(cf).d:null, calfSets: D.calfSets||null,
-    days: fit.length, body: bl,
+    days: new Set(fit.map(r=>r.date)).size, body: bl,
     swimCount: swim.length, swimLast: sl?sl.date:null, swimMin: sl?sl.minutes:null,
     sleepAvg: hours.length?Math.round(hours.reduce((s,x)=>s+x,0)/hours.length*10)/10:null, sleepN: hours.length,
     watch: sum('watch'), play: sum('play')
