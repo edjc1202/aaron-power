@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Aaron Power Dashboard</title>
+<style>
+:root{--bg:#faf8f5;--panel:#ffffff;--line:#e8e2da;--fg:#2a2622;--muted:#7a7068;--orange:#e8590c;--gold:#f2a900;--blue:#2f6fd6;--teal:#12a38a;--ok:#2f9e44}
+*{box-sizing:border-box}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:18px;line-height:1.45}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 20px 40px;display:flex;flex-direction:column;gap:18px}
+.en{display:block;color:var(--muted);font-size:inherit;font-weight:inherit}
+h1{font-size:34px;line-height:1.2;margin:0}
+.lead{margin:10px 0 0;font-size:19px;color:var(--muted)}
+.lead b{color:var(--orange);font-variant-numeric:tabular-nums}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;min-width:0}
+.k{font-size:16px;color:var(--muted);font-weight:700}
+.v{font-size:44px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;margin-top:6px}
+.v small{font-size:18px;color:var(--muted);font-weight:600;margin:0 8px 0 3px}
+.s{font-size:15px;color:var(--muted);margin-top:6px}
+.h{font-size:21px;font-weight:700;margin:0}
+.h .en{display:inline;margin-left:8px}
+.note{font-size:16px;color:var(--muted);margin:6px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.spec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.hero{background:linear-gradient(135deg,#f76707,#c9400a);color:#fff;border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:8px}
+.hero .en{color:rgba(255,255,255,.85)}
+.hero-label{font-size:20px;font-weight:700}
+.hero-num{font-size:96px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.hero-num small{font-size:30px;margin-left:6px}
+.hero-sub{font-size:19px}
+.hero-next{align-self:flex-start;background:rgba(255,255,255,.22);border-radius:999px;padding:8px 18px;font-size:19px;font-weight:700;margin-top:4px}
+.chart{position:relative;min-height:280px}
+.legend{display:flex;gap:18px;font-size:16px;color:var(--muted);margin:6px 0 10px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.12);border-radius:8px;padding:4px 10px;font-size:15px;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:18px}
+th{text-align:left;font-size:15px;color:var(--muted);padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.pill{display:inline-block;border-radius:999px;padding:3px 12px;font-size:15px;font-weight:700;border:1px solid var(--line);white-space:nowrap}
+.pill.ok{color:var(--ok)}.pill.mid{color:var(--orange)}
+.foot{font-size:14px;color:var(--muted);margin:0}
+.msg{padding:60px 20px;text-align:center;font-size:20px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="msg">불러오는 중… Loading…</div></div>
+<script>
+(function(){
+const $app = document.getElementById('app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md = (d) => d ? Number(d.slice(5,7)) + '/' + Number(d.slice(8,10)) : '—';
+const v = (x) => (x === null || x === undefined || x === '') ? '—' : esc(x);
+const EN = {'어깨 돌리기':'Shoulder Rolls','단거리 빠르게 달리기':'Sprint','철봉 오래 매달리기':'Bar Hang','스쿼트 카프 레이즈':'Squat Calf Raise','공 던지기 (목표물 맞히기)':'Target Throw','축구':'Soccer','줄넘기':'Jump Rope','자전거 타기':'Bike Riding','준비 운동':'Warm-up','근력':'Strength','유연성':'Flexibility','균형·협응':'Balance & Coordination','구기 종목':'Ball Sports','마무리 운동':'Cool-down'};
+const LEVEL = {'잘함':['잘해요 ⭐','Good','ok'],'연습 중':['연습 중 💪','Practicing','mid'],'잘 못함':['연습 시작 🌱','Starting','']};
+
+function b64u(s){ s = s.replace(/-/g,'+').replace(/_/g,'/'); while (s.length % 4) s += '='; const bin = atob(s); const u = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
+function getKey(){
+  const m = location.hash.match(/k=([A-Za-z0-9_-]{20,})/);
+  if (m) { try { localStorage.setItem('ap_key', m[1]); } catch(e){} return m[1]; }
+  try { return localStorage.getItem('ap_key'); } catch(e){ return null; }
+}
+async function load(){
+  const key = getKey();
+  if (!key) { $app.innerHTML = '<div class="msg">가족 링크로 열어 주세요.<span class="en">Please open with the family link.</span></div>'; return; }
+  try {
+    const r = await fetch('data.enc?t=' + Date.now(), {cache:'no-store'});
+    const enc = await r.json();
+    const k = await crypto.subtle.importKey('raw', b64u(key), 'AES-GCM', false, ['decrypt']);
+    const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64u(enc.iv)}, k, b64u(enc.ct));
+    render(JSON.parse(new TextDecoder().decode(plain)));
+  } catch(e) {
+    $app.innerHTML = '<div class="msg">기록을 열 수 없어요. 가족 링크를 다시 열어 주세요.<span class="en">Could not open the records. Please reopen the family link.</span></div>';
+  }
+}
+
+function summarize(D){
+  const fit = (D.fitness||[]).slice().sort((a,b)=>a.date<b.date?-1:1);
+  const ser = (f) => fit.filter(r=>typeof r[f]==='number').map(r=>({d:r.date,v:r[f]}));
+  const last = (a) => a.length ? a[a.length-1] : null;
+  const hang = ser('hang'), cl = ser('cushL'), cr = ser('cushR'), th = ser('throwHit'), cf = ser('calf');
+  const best = hang.reduce((b,p)=>(!b||p.v>b.v)?p:b,null);
+  let breaks=0, peak=null; hang.forEach((p,i)=>{ if(i>0&&p.v>peak) breaks++; if(peak===null||p.v>peak) peak=p.v; });
+  const body = (D.body||[]).slice().sort((a,b)=>a.date<b.date?-1:1); const bl = last(body) || {};
+  const swim = (D.swim||[]).filter(r=>r.kind==='regular').sort((a,b)=>a.date<b.date?-1:1); const sl = last(swim);
+  const hours = (D.sleep||[]).map(r=>r.hours).filter(x=>typeof x==='number');
+  const sum = (k) => { const g=(D.outings||[]).filter(r=>r.kind===k); return g.length ? g.reduce((s,r)=>s+(typeof r.count==='number'?r.count:1),0) : null; };
+  const tl = last(th), cu = last(cl)||last(cr);
+  return {
+    hang, cl, cr,
+    hangBest: best?best.v:null, hangFirst: hang.length?hang[0].v:null, hangGain: best?best.v-hang[0].v:null, hangBreaks: hang.length?breaks:null, hangNext: best?best.v+1:null,
+    hangLatest: last(hang)?last(hang).v:null, hangLatestDate: last(hang)?last(hang).d:null,
+    hangTotal: hang.reduce((s,p)=>s+p.v,0), hangCount: hang.length,
+    cushL: last(cl)?last(cl).v:null, cushR: last(cr)?last(cr).v:null, cushDate: cu?cu.d:null,
+    throwHit: tl?tl.v:null, throwRate: tl?Math.round(tl.v/(D.throwsPerTest||10)*100):null, throwDate: tl?tl.d:null,
+    calf: last(cf)?last(cf).v:null, calfDate: last(cf)?last(cf).d:null, calfSets: D.calfSets||null,
+    days: fit.length, body: bl,
+    swimCount: swim.length, swimLast: sl?sl.date:null, swimMin: sl?sl.minutes:null,
+    sleepAvg: hours.length?Math.round(hours.reduce((s,x)=>s+x,0)/hours.length*10)/10:null, sleepN: hours.length,
+    watch: sum('watch'), play: sum('play')
+  };
+}
+
+function render(D){
+  const S = summarize(D); const B = S.body;
+  $app.innerHTML = `
+<header>
+  <h1>🏀 Aaron 파워 대시보드<span class="en">Aaron Power Dashboard</span></h1>
+  <p class="lead">철봉 최고 기록은 <b>${v(S.hangBest)}</b>초! 가장 최근에는 <b>${v(S.hangLatest)}</b>초 매달렸어요. 지금까지 운동 기록을 <b>${v(S.days)}</b>번 쟀어요.<span class="en">Best hang <b>${v(S.hangBest)}</b>s · Latest <b>${v(S.hangLatest)}</b>s · <b>${v(S.days)}</b> check-ins so far</span></p>
+</header>
+<section class="card">
+  <div class="spec-head"><h2 class="h">🧍 동빈이 몸 사이즈<span class="en">Body Size</span></h2><span class="s">최종 측정일 Last measured <b>${md(B.date)}</b></span></div>
+  <div class="spec">
+    <div><div class="k">📏 키<span class="en">Height</span></div><div class="v">${v(B.height)}<small>cm</small></div></div>
+    <div><div class="k">⚖️ 몸무게<span class="en">Weight</span></div><div class="v">${v(B.weight)}<small>kg</small></div></div>
+    <div><div class="k">🦅 윙스팬<span class="en">Wingspan</span></div><div class="v">${v(B.wing)}<small>cm</small></div></div>
+    <div><div class="k">👟 발 크기<span class="en">Foot Size</span></div><div class="v">${v(B.foot)}<small>mm</small></div></div>
+  </div>
+</section>
+<section class="hero">
+  <div class="hero-label">🏆 철봉 매달리기 최고 기록<span class="en">Best Bar Hang</span></div>
+  <div class="hero-num">${v(S.hangBest)}<small>초 sec</small></div>
+  <div class="hero-sub">처음 기록 <b>${v(S.hangFirst)}</b>초에서 <b>${v(S.hangGain)}</b>초 늘었어요. 최고 기록을 <b>${v(S.hangBreaks)}</b>번 깼어요!<span class="en">Up <b>${v(S.hangGain)}</b>s from the first try · New record <b>${v(S.hangBreaks)}</b> times!</span></div>
+  <div class="hero-next">다음 도전 Next goal: ${v(S.hangNext)}초 넘기기!</div>
+</section>
+<div class="grid">
+  <div class="card"><div class="k">💪 철봉 최근 기록<span class="en">Latest Bar Hang</span></div><div class="v">${v(S.hangLatest)}<small>초</small></div><div class="s">${md(S.hangLatestDate)} 측정 Measured</div></div>
+  <div class="card"><div class="k">⏱️ 지금까지 매달린 시간<span class="en">Total Hang Time</span></div><div class="v">${v(S.hangTotal)}<small>초</small></div><div class="s">${v(S.hangCount)}번 기록 합계 · Sum of all tries</div></div>
+  <div class="card"><div class="k">🦩 쿠션 위 한 발 서기<span class="en">One-leg Balance on Cushion</span></div><div class="v"><small>(좌)</small>${v(S.cushL)}<small>초</small><small>(우)</small>${v(S.cushR)}<small>초</small></div><div class="s">${md(S.cushDate)} 측정 Measured · L / R</div></div>
+  <div class="card"><div class="k">🎯 공 던지기 (2m) 성공률<span class="en">Target Throw Accuracy (2m)</span></div><div class="v">${v(S.throwRate)}<small>%</small></div><div class="s">10개 중 ${v(S.throwHit)}개 성공 · ${md(S.throwDate)} 측정</div></div>
+  <div class="card"><div class="k">🦵 카프 레이즈<span class="en">Calf Raise</span></div><div class="v">${v(S.calf)}<small>회 x ${v(S.calfSets)}set</small></div><div class="s">${md(S.calfDate)} 측정 Measured</div></div>
+  <div class="card"><div class="k">🏊 수영 수업<span class="en">Swimming Lessons</span></div><div class="v">${v(S.swimCount)}<small>번</small></div><div class="s">Last ${md(S.swimLast)} · ${v(S.swimMin)}분 min</div></div>
+  <div class="card"><div class="k">🏟️ 경기 보러 간 횟수<span class="en">Games Watched</span></div><div class="v">${v(S.watch)}<small>번</small></div></div>
+  <div class="card"><div class="k">🤝 아빠, 엄마와 운동한 횟수<span class="en">Sports with Dad &amp; Mom</span></div><div class="v">${v(S.play)}<small>번</small></div></div>
+</div>
+<section class="card">
+  <h2 class="h">철봉 매달리기 기록 (초)<span class="en">Bar Hang (sec)</span></h2>
+  <p class="note">별표가 최고 기록이에요. 점선을 넘으면 새 기록! · The star is the best. Beat the dotted line!</p>
+  <div class="chart" id="c-hang"></div>
+</section>
+<section class="card">
+  <h2 class="h">쿠션 위 한 발 서기 기록 (초)<span class="en">One-leg Balance on Cushion (sec)</span></h2>
+  <div class="legend"><span><i class="sw" style="background:var(--blue)"></i>왼발 Left</span><span><i class="sw" style="background:var(--teal)"></i>오른발 Right</span></div>
+  <div class="chart" id="c-cush"></div>
+</section>
+<section class="card">
+  <h2 class="h">배우고 있는 운동<span class="en">Sports I'm Learning</span></h2>
+  <p class="note">연습할수록 실력 칸이 바뀌어요. · Practice moves you up!</p>
+  <div style="overflow-x:auto"><table><thead><tr><th>운동 Sport</th><th>종류 Type</th><th>실력 Level</th></tr></thead><tbody>
+  ${(D.skills||[]).map(r=>{ const L = LEVEL[r.level] || ['새로 배워요 🆕','New','']; const cell=(t)=>`<td>${esc(t)}${EN[t]?`<span class="en">${esc(EN[t])}</span>`:''}</td>`; return `<tr>${cell(r.name)}${cell(r.type)}<td><span class="pill ${L[2]}">${esc(L[0])} ${esc(L[1])}</span></td></tr>`; }).join('')}
+  </tbody></table></div>
+</section>
+<div class="grid">
+  <div class="card"><div class="k">😴 평균 잠 시간<span class="en">Average Sleep</span></div><div class="v">${v(S.sleepAvg)}<small>시간 hr</small></div><div class="s">${v(S.sleepN)}일 평균 · days averaged</div></div>
+</div>
+<p class="foot">업데이트 Updated ${md(D.updated)} · 아빠가 기록을 보내면 이 화면에 나타나요. Records from Dad show up here.</p>`;
+  const draw = () => {
+    lineChart(document.getElementById('c-hang'), [{name:'철봉 Bar Hang', color:'var(--orange)', pts:S.hang}], true);
+    lineChart(document.getElementById('c-cush'), [{name:'왼발 Left', color:'var(--blue)', pts:S.cl},{name:'오른발 Right', color:'var(--teal)', pts:S.cr}], false);
+  };
+  draw();
+  let t; window.onresize = () => { clearTimeout(t); t = setTimeout(draw, 150); };
+}
+
+function lineChart(el, series, best){
+  const NS = 'http://www.w3.org/2000/svg';
+  const xs = [...new Set(series.flatMap(s=>s.pts.map(p=>p.d)))].sort();
+  if (!xs.length) { el.textContent = '아직 기록이 없어요. No records yet.'; return; }
+  const W = Math.max(280, el.clientWidth || 600), H = 280, m = {t:40, r:24, b:34, l:44};
+  const all = series.flatMap(s=>s.pts.map(p=>p.v));
+  const lo = Math.max(0, Math.floor((Math.min(...all)-5)/5)*5), hi = Math.ceil((Math.max(...all)+5)/5)*5;
+  const step = (hi-lo) > 40 ? 10 : 5;
+  const X = (d) => { const i = xs.indexOf(d); const n = xs.length; return n===1 ? (m.l+W-m.r)/2 : m.l + 20 + (W-m.l-m.r-40)*i/(n-1); };
+  const Y = (val) => m.t + (H-m.t-m.b) * (1 - (val-lo)/(hi-lo||1));
+  const svg = document.createElementNS(NS,'svg'); svg.setAttribute('width',W); svg.setAttribute('height',H); svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('role','img');
+  const add = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; svg.appendChild(e); return e; };
+  for (let t = lo; t <= hi; t += step) { add('line',{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t),stroke:'#ece6de'}); add('text',{x:m.l-8,y:Y(t)+5,'text-anchor':'end','font-size':14,fill:'#7a7068'},t); }
+  const every = Math.max(1, Math.ceil(xs.length*52/(W-m.l-m.r)));
+  xs.forEach((d,i)=>{ if (i%every===0) add('text',{x:X(d),y:H-8,'text-anchor':'middle','font-size':14,fill:'#7a7068'},md(d)); });
+  let bp = null;
+  if (best) { bp = series[0].pts.reduce((b,p)=>(!b||p.v>b.v)?p:b,null); if (bp) add('line',{x1:m.l,x2:W-m.r,y1:Y(bp.v),y2:Y(bp.v),stroke:'#f2a900','stroke-width':2,'stroke-dasharray':'6 5'}); }
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
+  series.forEach(s => {
+    if (s.pts.length > 1) add('path',{d:s.pts.map((p,i)=>(i?'L':'M')+X(p.d)+' '+Y(p.v)).join(' '),fill:'none',stroke:s.color,'stroke-width':3});
+    s.pts.forEach(p => {
+      const isBest = bp && p === bp;
+      if (isBest) add('text',{x:X(p.d),y:Y(p.v)+10,'text-anchor':'middle','font-size':30,fill:'#f2a900'},'★');
+      else add('circle',{cx:X(p.d),cy:Y(p.v),r:5.5,fill:s.color});
+      add('text',{x:X(p.d),y:Y(p.v)-(isBest?28:12),'text-anchor':'middle','font-size':15,'font-weight':700,fill:'#2a2622'},p.v);
+      const hit = add('circle',{cx:X(p.d),cy:Y(p.v),r:20,fill:'transparent'});
+      const show = () => { tip.textContent = md(p.d)+' · '+(series.length>1?s.name+' ':'')+p.v+'초'; tip.hidden=false; tip.style.left=Math.min(Math.max(0,X(p.d)-50),W-160)+'px'; tip.style.top=Math.max(0,Y(p.v)-54)+'px'; };
+      hit.addEventListener('pointerenter', show); hit.addEventListener('click', show); hit.addEventListener('pointerleave', ()=>{ tip.hidden=true; });
+    });
+  });
+  el.replaceChildren(svg, tip);
+}
+load();
+})();
+</script>
+</body>
+</html>
