@@ -86,7 +86,7 @@ function summarize(D){
   const hang = ser('hang'), cl = ser('cushL'), cr = ser('cushR');
   const best = hang.reduce((b,p)=>(!b||p.v>b.v)?p:b,null);
   let breaks=0, peak=null; hang.forEach((p,i)=>{ if(i>0&&p.v>peak) breaks++; if(peak===null||p.v>peak) peak=p.v; });
-  const body = (D.body||[]).slice().sort((a,b)=>a.date<b.date?-1:1); const bl = last(body) || {};
+  const body = (D.body||[]).slice().sort((a,b)=>a.date<b.date?-1:1); const bl = Object.assign({}, ...body);
   const swim = (D.swim||[]).filter(r=>r.kind==='regular').sort((a,b)=>a.date<b.date?-1:1); const sl = last(swim);
   const hours = (D.sleep||[]).map(r=>r.hours).filter(x=>typeof x==='number');
   const sum = (k) => { const g=(D.outings||[]).filter(r=>r.kind===k); return g.length ? g.reduce((s,r)=>s+(typeof r.count==='number'?r.count:1),0) : null; };
