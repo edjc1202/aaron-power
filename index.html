@@ -55,7 +55,7 @@ const $app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const md = (d) => d ? Number(d.slice(5,7)) + '/' + Number(d.slice(8,10)) : '—';
 const v = (x) => (x === null || x === undefined || x === '') ? '—' : esc(x);
-const EN = {'어깨 돌리기':'Shoulder Rolls','단거리 빠르게 달리기':'Sprint','철봉 오래 매달리기':'Bar Hang','스쿼트 카프 레이즈':'Squat Calf Raise','공 던지기 (목표물 맞히기)':'Target Throw','축구':'Soccer','줄넘기':'Jump Rope','자전거 타기':'Bike Riding','준비 운동':'Warm-up','근력':'Strength','유연성':'Flexibility','균형·협응':'Balance & Coordination','구기 종목':'Ball Sports','마무리 운동':'Cool-down'};
+const EN = {'어깨 돌리기':'Shoulder Rolls','단거리 빠르게 달리기':'Sprint','철봉 오래 매달리기':'Bar Hang','스쿼트 카프 레이즈':'Squat Calf Raise','공 던지기 (목표물 맞히기)':'Target Throw','축구':'Soccer','줄넘기':'Jump Rope','자전거 타기':'Bike Riding','도마뱀 운동 (Lizard)':'Lizard Crawl','트레드밀 걷기':'Treadmill Walk','준비 운동':'Warm-up','근력':'Strength','유연성':'Flexibility','균형·협응':'Balance & Coordination','구기 종목':'Ball Sports','마무리 운동':'Cool-down'};
 const THROW_COLORS = ['#e8590c','#2f6fd6','#12a38a','#9c36b5'];
 const LEVEL = {'잘함':['잘해요 ⭐','Good','ok'],'연습 중':['연습 중 💪','Practicing','mid'],'잘 못함':['연습 시작 🌱','Starting','']};
 
