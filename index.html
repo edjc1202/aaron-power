@@ -124,6 +124,22 @@ function summarize(D){
   };
 }
 
+// 올해 새로 배우는 운동 목표 + 훈련 일지
+function goalsHtml(D){
+  const G = D.goals; if (!G || !(G.items||[]).length) return '';
+  const J = (D.journal||[]).map((r,i)=>({...r,i})).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.i-a.i);
+  const icon = (s) => (G.items.find(g=>g.sport===s)||{}).icon || '📝';
+  const en = (s) => (G.items.find(g=>g.sport===s)||{}).en || '';
+  return `<section class="card">
+  <div class="spec-head"><h2 class="h">🌟 ${esc(G.year)}년 새로운 도전<span class="en">New Challenges ${esc(G.year)}</span></h2></div>
+  <div class="spec">${G.items.map(g=>{ const m=J.filter(r=>r.sport===g.sport); return `<div class="lvl now"><div class="k">${esc(g.icon)} ${esc(g.sport)} 배우기<span class="en">Learn ${esc(g.en)}</span></div><div class="v">${m.length}<small>번 연습 times</small></div><div class="s">마지막 Last ${md(m.length?m[0].date:null)}</div></div>`; }).join('')}</div>
+  <h2 class="h" style="margin-top:20px">📔 훈련 일지<span class="en">Training Journal</span></h2>
+  <div style="overflow-x:auto"><table><thead><tr><th>날짜 Date</th><th>운동 Sport</th><th>한 것 What I did</th></tr></thead><tbody>
+  ${J.slice(0,10).map(r=>`<tr><td>${md(r.date)}</td><td style="white-space:nowrap">${icon(r.sport)} ${esc(r.sport)}<span class="en">${esc(en(r.sport))}</span></td><td>${esc(r.what)}${r.en?`<span class="en">${esc(r.en)}</span>`:''}</td></tr>`).join('')}
+  </tbody></table></div>
+</section>`;
+}
+
 function render(D){
   const S = summarize(D); const B = S.body;
   $app.innerHTML = `
@@ -147,6 +163,7 @@ function render(D){
     <div><div class="k">🤝 아빠, 엄마와 운동한 횟수<span class="en">Sports with Dad &amp; Mom</span></div><div class="v">${v(S.play)}<small>번</small></div></div>
   </div>
 </section>
+${goalsHtml(D)}
 <section class="hero">
   <div class="hero-label">🏆 철봉 매달리기 최고 기록<span class="en">Best Bar Hang</span></div>
   <div class="hero-num">${v(S.hangBest)}<small>초 sec</small></div>
